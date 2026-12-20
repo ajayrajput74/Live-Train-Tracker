@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.live.traintracker'; compileSdk 35
- defaultConfig { applicationId 'com.live.traintracker'; minSdk 23; targetSdk 34; versionCode 17; versionName '3.5' }
+ defaultConfig { applicationId 'com.live.traintracker'; minSdk 23; targetSdk 34; versionCode 18; versionName '3.6' }
 }
 
 
