@@ -1,29 +1,45 @@
 package com.live.traintracker;
 import android.app.Activity;
-import android.os.Bundle;
+import android.os.*;
+import android.Manifest;
+import android.content.*;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.view.View;
+import android.location.*;
+import android.net.Uri;
+import android.provider.Settings;
+import android.view.*;
 import android.widget.*;
-import android.text.InputType;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
- int navy=Color.rgb(18,35,59), blue=Color.rgb(24,92,213), muted=Color.rgb(91,108,130);
- LinearLayout root;
+ final int navy=0xff10243A, teal=0xff087F73, mint=0xff24D3B5, muted=0xff586C80, pale=0xffEEF4F7;
+ LinearLayout root; TextView gps; LocationManager lm; boolean tracking=false; String recent="";
+ final LocationListener listener=new LocationListener(){
+ public void onLocationChanged(Location l){if(gps!=null)gps.setText(String.format(Locale.US,"Your device location\n%.5f, %.5f\nSpeed: %s\nAccuracy: %.0f m\nUpdated: %s",l.getLatitude(),l.getLongitude(),l.hasSpeed()?String.format(Locale.US,"%.1f km/h",l.getSpeed()*3.6):"Unavailable",l.getAccuracy(),new java.text.SimpleDateFormat("HH:mm:ss",Locale.US).format(new java.util.Date(l.getTime()))));}
+ public void onProviderEnabled(String p){} public void onProviderDisabled(String p){if(gps!=null)gps.setText("GPS disabled. Enable location and try again.");} public void onStatusChanged(String p,int s,Bundle b){}
+ };
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
- TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
- void add(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(margin);l.addView(v,p);}
- LinearLayout panel(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(Color.WHITE,20));return l;}
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(navy);getWindow().setNavigationBarColor(navy);
- ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xffeef3fa);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(20),dp(24),dp(20),dp(24));scroll.addView(root);setContentView(scroll);
- add(root,text("RAIL  /  TRACKER",13,blue,true),0);add(root,text("Track your train",30,navy,true),12);add(root,text("Your railway journey, simplified.",16,muted,false),6);
- LinearLayout card=panel();add(root,card,24);add(card,text("Find a train",22,navy,true),0);add(card,text("Enter a 5-digit train number",14,muted,false),8);
- EditText input=new EditText(this);input.setSingleLine(true);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(5)});input.setHint("e.g. 12810");input.setTextColor(navy);input.setPadding(dp(16),dp(14),dp(16),dp(14));input.setBackground(bg(0xffeef3fa,12));add(card,input,16);
- Button search=new Button(this);search.setText("Check train status");search.setAllCaps(false);search.setTextColor(Color.WHITE);search.setBackground(bg(blue,12));add(card,search,16);
- LinearLayout status=panel();add(root,status,20);TextView heading=text("Train status",20,navy,true),detail=text("Search by train number to get started.",15,muted,false);add(status,heading,0);add(status,detail,12);
- search.setOnClickListener(v->{String n=input.getText().toString().trim();if(!n.matches("[0-9]{5}")){input.setError("Enter a valid 5-digit train number");return;}heading.setText("Train "+n);detail.setText("Live data unavailable. A verified railway data provider has not been connected yet.");});
- add(root,text("DEVELOPMENT PREVIEW  •  v1.0",12,muted,true),24);
+ TextView txt(String s,int z,int c,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+ void add(LinearLayout l,View v,int m){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(m);l.addView(v,p);}
+ LinearLayout panel(int c){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(18),dp(18),dp(18),dp(18));l.setBackground(bg(c,20));return l;}
+ Button btn(String s,int c,int fg){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(15);b.setMinHeight(dp(48));b.setBackground(bg(c,12));return b;}
+ ImageView logo(){ImageView i=new ImageView(this);i.setImageResource(com.live.traintracker.R.drawable.ic_train);return i;}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(navy);getWindow().setNavigationBarColor(navy);lm=(LocationManager)getSystemService(LOCATION_SERVICE);recent=getPreferences(0).getString("recent","");if(b==null){LinearLayout s=new LinearLayout(this);s.setOrientation(1);s.setGravity(Gravity.CENTER);s.setBackgroundColor(navy);s.addView(logo(),new LinearLayout.LayoutParams(dp(108),dp(108)));TextView t=txt("RAIL TRACKER",28,Color.WHITE,true);s.addView(t);s.addView(txt("Your journey. In motion.",15,mint,false));setContentView(s);new Handler(Looper.getMainLooper()).postDelayed(()->{if(!isFinishing()&&!isDestroyed())home();},1000);}else home();}
+ void home(){ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(pale);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(18),dp(18),dp(24));sc.addView(root);setContentView(sc);
+ LinearLayout hero=panel(navy);add(root,hero,0);LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);brand.addView(logo(),new LinearLayout.LayoutParams(dp(44),dp(44)));brand.addView(txt("  RAIL TRACKER",16,Color.WHITE,true));add(hero,brand,0);add(hero,txt("Every journey,\ncloser to you.",29,Color.WHITE,true),16);add(hero,txt("Indian railway travel companion",14,mint,false),10);
+ LinearLayout search=panel(Color.WHITE);add(root,search,16);add(search,txt("Find your train",22,navy,true),0);add(search,txt("Check official running status via NTES",14,muted,false),6);EditText input=new EditText(this);input.setSingleLine(true);input.setInputType(2);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(5)});input.setHint("5-digit train number");input.setText(recent);input.setPadding(dp(14),dp(12),dp(14),dp(12));input.setBackground(bg(pale,12));add(search,input,14);Button go=btn("Open official train status",teal,Color.WHITE);add(search,go,12);TextView hint=txt(recent.isEmpty()?"No recent searches":"Recent: "+recent,13,muted,false);add(search,hint,10);go.setOnClickListener(v->{String n=input.getText().toString().trim();if(!n.matches("[0-9]{5}")){input.setError("Enter 5 digits");return;}recent=n;getPreferences(0).edit().putString("recent",n).apply();hint.setText("Recent: "+n);((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Train number",n));Toast.makeText(this,"Train number copied. Enter it in NTES.",Toast.LENGTH_LONG).show();open("https://enquiry.indianrail.gov.in/ntes/");});
+ LinearLayout onboard=panel(Color.WHITE);add(root,onboard,16);add(onboard,txt("ONBOARD MODE",12,teal,true),0);add(onboard,txt("I'm on the train",22,navy,true),8);add(onboard,txt("Use your phone GPS to see your location and speed. Works without mobile data when GPS is available.",14,muted,false),8);gps=txt("GPS is off",15,navy,false);add(onboard,gps,14);Button start=btn("Start GPS tracking",navy,Color.WHITE);add(onboard,start,12);start.setOnClickListener(v->startGps());Button stop=btn("Stop tracking",pale,navy);add(onboard,stop,8);stop.setOnClickListener(v->stopGps());Button map=btn("Open my location in map",pale,navy);add(onboard,map,8);map.setOnClickListener(v->{if(last==null){Toast.makeText(this,"Wait for a GPS fix",0).show();return;}open("https://www.openstreetmap.org/?mlat="+last.getLatitude()+"&mlon="+last.getLongitude()+"#map=15/"+last.getLatitude()+"/"+last.getLongitude());});
+ add(root,txt("GPS stays on this device. No crowdsourced coverage yet. v2.0",12,muted,false),18);
  }
+ Location last;
+ final LocationListener capture=new LocationListener(){public void onLocationChanged(Location l){last=l;listener.onLocationChanged(l);}public void onProviderEnabled(String p){listener.onProviderEnabled(p);}public void onProviderDisabled(String p){listener.onProviderDisabled(p);}public void onStatusChanged(String p,int s,Bundle b){}};
+ void open(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(this,"No browser available",0).show();}}
+ void startGps(){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},7);return;}if(!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)){gps.setText("Enable GPS in phone settings.");startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));return;}try{lm.removeUpdates(capture);last=null;lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,2000,0,capture);tracking=true;gps.setText("Waiting for satellite location...");}catch(Exception e){gps.setText("GPS unavailable.");}}
+ @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==7){if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)startGps();else gps.setText("Precise location permission required.");}}
+ void stopGps(){if(lm!=null)lm.removeUpdates(capture);tracking=false;last=null;if(gps!=null)gps.setText("GPS is off");}
+ @Override protected void onStop(){super.onStop();if(tracking)stopGps();}
 }
