@@ -22,6 +22,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Bundle offline station dataset
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/prasenjit-27/Indian-Railway-Data/main/stations.json -o app/src/main/assets/stations.json
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/prasenjit-27/Indian-Railway-Data/main/LICENSE -o app/src/main/assets/stations-license.txt
+          python3 -c 'import json; d=json.load(open("app/src/main/assets/stations.json")); assert isinstance(d,list) and len(d)>1000'
       - run: gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
