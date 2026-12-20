@@ -1,0 +1,3 @@
+import assert from "node:assert/strict";import {predict} from "./predict.mjs";
+const t={trainNumber:"12345",trainName:"Test",runningDays:["SUN"],completeOrderedRoute:[{stationCode:"A",journeyDay:1,departureTime:"20:00"},{stationCode:"X",journeyDay:1,arrivalTime:"20:20",departureTime:"20:25"},{stationCode:"B",journeyDay:1,arrivalTime:"21:00"}]};
+const r=predict([t],"A","B",Date.parse("2026-12-20T20:22:00+05:30"));assert.equal(r.scheduled_halts,1);assert.equal(r.actual_moving,null);assert.equal(predict([t],"B","A",Date.parse("2026-12-20T20:40:00+05:30")).estimated_moving,1);assert.equal(predict([t],"A","B",Date.parse("2026-12-21T20:40:00+05:30")).trains.length,0);console.log("Prediction tests passed");
