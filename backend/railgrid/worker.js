@@ -1,3 +1,4 @@
+import {predict} from "./predict.mjs";
 // RailGrid prototype: only ingest observations from authorized sources.
 // Set INGEST_KEY as a Worker secret. DB is the existing D1 binding.
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -6,6 +7,13 @@ const date=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s);
 export default {async fetch(req,env){
  const u=new URL(req.url),now=Math.floor(Date.now()/1000),cutoff=now-300;
  try{
+ if(req.method==="GET"&&u.pathname==="/api/prediction"){
+ const a=u.searchParams.get("from"),b=u.searchParams.get("to");if(!station(a)||!station(b)||a===b)return json({error:"Invalid stations"},400);
+ if(!env.TIMETABLE)return json({error:"Timetable binding not configured"},503);
+ const asset=await env.TIMETABLE.fetch(new Request("https://assets.local/trains.json"));if(!asset.ok)return json({error:"Timetable unavailable"},503);
+ const trains=await asset.json();if(!Array.isArray(trains))return json({error:"Invalid timetable"},503);
+ return json(predict(trains,a,b));
+ }
  if(req.method==="GET"&&u.pathname==="/api/health")return json({service:"RailGrid",version:1,collector:"not_connected"});
  if(req.method==="POST"&&u.pathname==="/api/observations"){
  if(!env.INGEST_KEY||req.headers.get("Authorization")!=="Bearer "+env.INGEST_KEY)return json({error:"Unauthorized"},401);
