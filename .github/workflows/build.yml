@@ -28,6 +28,23 @@ jobs:
           curl --fail --location --retry 3 https://raw.githubusercontent.com/prasenjit-27/Indian-Railway-Data/main/stations.json -o app/src/main/assets/stations.json
           curl --fail --location --retry 3 https://raw.githubusercontent.com/prasenjit-27/Indian-Railway-Data/main/LICENSE -o app/src/main/assets/stations-license.txt
           python3 -c 'import json; d=json.load(open("app/src/main/assets/stations.json")); assert isinstance(d,list) and len(d)>1000'
+      - name: Prepare indexed offline train schedules
+        run: |
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/prasenjit-27/Indian-Railway-Data/main/trains.json -o /tmp/trains.json
+          python3 - <<'PY'
+          import json, sqlite3, re
+          data=json.load(open('/tmp/trains.json'))
+          db=sqlite3.connect('app/src/main/assets/trains.db')
+          db.execute('CREATE TABLE trains (number TEXT PRIMARY KEY, payload TEXT NOT NULL)')
+          for t in data:
+              n=str(t.get('trainNumber',''))
+              if re.fullmatch(r'[0-9]{5}',n):
+                  db.execute('INSERT OR REPLACE INTO trains VALUES (?,?)',(n,json.dumps(t,separators=(',',':'),ensure_ascii=False)))
+          db.commit()
+          assert db.execute('SELECT count(*) FROM trains').fetchone()[0]>1000
+          assert db.execute("SELECT count(*) FROM trains WHERE number='12951'").fetchone()[0]==1
+          db.close()
+          PY
       - run: gradle :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
